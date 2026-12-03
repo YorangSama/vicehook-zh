@@ -82,6 +82,11 @@ const TrEntry kTr[] = {
     {"Into the nearest vehicle", "进入最近的车辆"},
     {"Invisible", "隐身"},
     {"Infinite nitro", "无限氮气"},
+    {"Cash amount", "现金金额"},
+    {"Set cash", "设置现金"},
+    {"Cash set", "已设置现金"},
+    {"Cash not set: ", "未能设置现金，当前值："},
+    {"Player not ready", "角色未就绪"},
     {"Invisible vehicle", "车辆隐身"},
     {"Jump", "跳跃"},
     {"Keep this weather", "锁定天气"},
@@ -269,6 +274,27 @@ struct {
     bool fleePeds;
     int gravity; // SET_GRAVITY_LEVEL 0..3
 } S;
+
+// Cash: the game keeps money as an inventory item, so it is set through the
+// inventory instead of by writing a number into memory. Hashes are from the
+// game's own native table (not in sdk/inc/natives.h), so they are invoked by id.
+constexpr std::uint64_t kSetItemCount = 0xEE189281A02E1E0Full;
+constexpr std::uint64_t kGetItemCountWithItemId = 0x0368842118780FA2ull;
+constexpr std::uint64_t kGetInventoryIdFromPed = 0x5C09919CEC2DCB5Dull;
+constexpr std::uint32_t kCashItem = 0x96F2DE61u;
+
+const int kCashAmounts[] = {5000, 10000, 19000, 50000, 500000};
+int g_cashAmount = 2;  // 19000, just under the wallet limit
+
+void setCash(int amount) {
+    Ped p = me();
+    if (!p.valid()) return notify(tr("Player not ready"));
+    vh::invoke<void>(kSetItemCount, p, kCashItem, amount);
+    const int inventory = vh::invoke<int>(kGetInventoryIdFromPed, p);
+    const int now = vh::invoke<int>(kGetItemCountWithItemId, inventory, kCashItem, FALSE);
+    if (now == amount) notify(tr("Cash set"));
+    else notify(tr("Cash not set: ") + std::to_string(now));
+}
 
 // Nitro: the game keeps it as a part in a category of its own, so the part is
 // fitted while the toggle is on and taken away when it goes off, and the tank is
@@ -638,6 +664,11 @@ Item choice(std::string l, int* v, std::vector<std::string> o, std::function<voi
 Item link(std::string l, int page) { Item i; i.label = std::move(l); i.page = page; return i; }
 
 std::vector<std::string> names(const char* const* a, size_t n) { return {a, a + n}; }
+template <size_t N> std::vector<std::string> ints(const int (&a)[N], size_t) {
+    std::vector<std::string> o;
+    for (int v : a) o.push_back(std::to_string(v));
+    return o;
+}
 template <size_t N> std::vector<std::string> floats(const float (&a)[N], const char* fmt) {
     std::vector<std::string> o;
     for (float f : a) { char b[16]; snprintf(b, sizeof(b), fmt, f); o.push_back(b); }
@@ -795,6 +826,8 @@ void build() {
         }),
     }};
     g_pages[MISC_P] = {tr("Misc"), {
+        choice(tr("Cash amount"), &g_cashAmount, ints(kCashAmounts, 5)),
+        action(tr("Set cash"), [] { setCash(kCashAmounts[g_cashAmount]); }),
         toggle(tr("Show position"), &S.showCoords),
         toggle(tr("Speedometer"), &S.showSpeed),
         action(tr("Clear screen effects"), [] { GRAPHICS::CLEAR_TIMECYCLE_MODIFIER(); }),
