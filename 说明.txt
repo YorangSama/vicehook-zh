@@ -1,0 +1,95 @@
+# ViceHook 中文版（fork: vicehook-zh）
+
+基于 [0x000NULL/vicehook](https://github.com/0x000NULL/vicehook) 0.3.0（MIT，Copyright (c) 2026 Ethan Aldrich）。
+
+## 这个 fork 改了什么
+
+1. **支持 Darner**
+   Darner（原 VIctory-NVIDIA，已迁至 Codeberg）把游戏映像映射成 `darner-image-<hash>.dll`，
+   上游只认 `victory-image-*`，导致「等了 10 分钟找不到游戏映像」。
+   这里两个前缀都接受。
+
+2. **界面中文化**
+   英文保留为原文，中文放在查找表里。启动时按系统语言自动选择；
+   **杂项 → Language** 可随时切换中英文，不用重启。
+
+3. **传送更可靠**
+   - 传送前用 `SET_FOCUS_POS_AND_VEL` 让目标区域优先流送
+   - 等 `HAS_COLLISION_LOADED_AT_COORD` 成立才落地，不再落进未加载的地形
+   - 落地 150 ms 后读回坐标，±5 米内才报成功
+   - 超时从 4 秒放宽到 12 秒
+
+4. **新增：无限氮气**
+   车辆页 → 「无限氮气」。按游戏自己的部件系统装氮气并在每帧填满，关闭或换车时拆掉。
+
+## 安装
+
+1. 游戏目录里需要有 Darner 的 `darner.exe`（或改名成 `victory_darner.exe`）
+2. 把 `ViceHook.dll` 和 `ViceMenu.asi` 放到：
+
+   ```
+   %LOCALAPPDATA%\darner\mods\
+   ```
+
+   （用 `VICTORY_HOME` / `DARNER_HOME` 改了配置根目录的，放到 `<那个目录>\mods\`）
+
+3. 启动游戏。
+
+## 按键
+
+| 键 | 作用 |
+|---|---|
+| **F4** | 打开/关闭菜单 |
+| 小键盘 8/2 或方向键 | 上下移动 |
+| 小键盘 4/6 或左右键 | 改变数值 |
+| 小键盘 5 或 Enter | 选择 |
+| 小键盘 0 或 Backspace | 返回 |
+| **`**（反引号） | 原生控制台 |
+| **Insert** | 重载插件 |
+
+## 日志
+
+```
+<配置根目录>\mods\ViceHook.log
+```
+
+启动后应看到：
+
+```
+game image at 0000019440000000, build 1794606036 (Xbox Series 1.0.2.1)
+natives bound: 6820
+plugin ViceMenu.asi loaded
+overlay: on window ...
+```
+
+没有第一行说明没找到游戏映像 —— 检查是不是跑在 Darner 上、以及用的是不是这个 fork 的 DLL。
+
+## 许可
+
+这个包**不包含任何 Rockstar Games / Take-Two 的游戏文件或素材**。
+
+| 文件 | 许可 |
+|---|---|
+| `ViceHook.dll`、`ViceMenu.asi` | MIT，Copyright (c) 2026 Ethan Aldrich，见 `LICENSE` |
+| `data/`、`sdk/inc/natives.h`（NativeDB） | CC BY 4.0，见 `LICENSE-nativedb` |
+| MinHook（静态链接在 DLL 内） | BSD 2-Clause，见 `LICENSE-MinHook.txt` |
+| 第三方说明 | `NOTICE.md` |
+
+本 fork 的修改（i18n、Darner 支持、传送改进、氮气）同样以 MIT 发布，原作者版权保留。
+
+> NOTICE.md 里写明：上述许可**不授予**对 GTA VI 或其他 Rockstar Games / Take-Two 素材与商标的任何权利。
+
+## 源码
+
+```
+https://github.com/YorangSama/vicehook-zh
+```
+
+构建（需要 Visual Studio 2022 C++ 工具集 + CMake 3.24+）：
+
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release --target ViceHook ViceMenu
+```
+
+产物在 `build\Release\`：`ViceHook.dll`、`ViceMenu.asi`。

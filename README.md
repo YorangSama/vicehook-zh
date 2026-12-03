@@ -1,5 +1,22 @@
 # ViceHook: GTA VI script hook, .asi loader and trainer
 
+> ## 这是中文分支（vicehook-zh）
+>
+> 基于 [0x000NULL/vicehook](https://github.com/0x000NULL/vicehook) 0.3.0（MIT，Copyright (c) 2026 Ethan Aldrich）。
+>
+> **相对上游的改动**
+>
+> 1. **支持 Darner** —— Darner（原 VIctory-NVIDIA）把游戏映像映射成 `darner-image-*.dll`，上游只认 `victory-image-*`，会「等 10 分钟找不到游戏映像」。这里两个前缀都接受。
+> 2. **界面中文** —— 英文保留为原文，中文查表；启动时按系统语言自动选，**杂项 → Language** 可随时切换，不用重启。
+> 3. **传送更可靠** —— 传前设焦点让目标区优先流送；等 `HAS_COLLISION_LOADED_AT_COORD` 成立才落地；落地 150 ms 后读回坐标验证；超时 4 s → 12 s。
+> 4. **新增无限氮气** —— 车辆页「无限氮气」。
+>
+> **下载与安装**：见 [Releases](https://github.com/YorangSama/vicehook-zh/releases)。
+> 把 `ViceHook.dll` 和 `ViceMenu.asi` 放进 `%LOCALAPPDATA%\darner\mods\`（或 `DARNER_HOME` 指向的目录下的 `mods\`），
+> 启动游戏按 **F4**。装好后 `mods\ViceHook.log` 应出现 `game image at ...` 一行。
+>
+> 详细说明见 [`说明.txt`](说明.txt)。上游的说明在下面，仍然适用。
+
 ![ViceHook: script hook and .asi loader for GTA VI story mode under VIctory, with a full cheat menu](assets/social-preview.png)
 
 [![Release](https://img.shields.io/github/v/release/0x000NULL/vicehook?color=ff3e9a)](https://github.com/0x000NULL/vicehook/releases/latest)
