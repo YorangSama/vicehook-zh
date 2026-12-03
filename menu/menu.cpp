@@ -504,9 +504,10 @@ void startWaypointTeleport() {
     g_tp.dest = MAP::_GET_WAYPOINT_COORDS();
     g_tp.phase = 1;
     g_tp.until = GetTickCount64() + 12000;
-    STREAMING::SET_FOCUS_POS_AND_VEL(vec(g_tp.dest.x, g_tp.dest.y, 0.f), vec(0.f, 0.f, 0.f));
+    // The player stays where they are: only the destination is streamed, and the
+    // move happens once, straight onto the ground.
+    STREAMING::SET_FOCUS_POS_AND_VEL(vec(g_tp.dest.x, g_tp.dest.y, g_tp.dest.z), vec(0.f, 0.f, 0.f));
     STREAMING::REQUEST_COLLISION_AT_COORD(vec(g_tp.dest.x, g_tp.dest.y, 800.f));
-    teleport(mover(), vec(g_tp.dest.x, g_tp.dest.y, 800.f));
 }
 
 void tickWaypointTeleport() {
@@ -531,10 +532,7 @@ void tickWaypointTeleport() {
     STREAMING::REQUEST_COLLISION_AT_COORD(vec(d.x, d.y, 800.f));
     float z = 0;
     if (!groundZ(d, &z)) {
-        if (GetTickCount64() <= g_tp.until) {
-            teleport(e, vec(d.x, d.y, 800.f));  // hold position while the area loads
-            return;
-        }
+        if (GetTickCount64() <= g_tp.until) return;  // stay put until the destination is there
         // No ground found: the waypoint's own height, if it has one.
         if (d.z > 1.f) teleport(e, vec(d.x, d.y, d.z + 1.0f));
         notify(tr("Ground did not load: placed at the waypoint height"));
