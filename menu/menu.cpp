@@ -85,6 +85,7 @@ const TrEntry kTr[] = {
     {"Cash amount", "现金金额"},
     {"Set cash", "设置现金"},
     {"Cash set", "已设置现金"},
+    {"Cash: ", "现金： "},
     {"Cash not set: ", "未能设置现金，当前值："},
     {"Player not ready", "角色未就绪"},
     {"Invisible vehicle", "车辆隐身"},
@@ -275,25 +276,71 @@ struct {
     int gravity; // SET_GRAVITY_LEVEL 0..3
 } S;
 
-// Cash: the game keeps money as an inventory item, so it is set through the
-// inventory instead of by writing a number into memory. Hashes are from the
-// game's own native table (not in sdk/inc/natives.h), so they are invoked by id.
-constexpr std::uint64_t kSetItemCount = 0xEE189281A02E1E0Full;
-constexpr std::uint64_t kGetItemCountWithItemId = 0x0368842118780FA2ull;
-constexpr std::uint64_t kGetInventoryIdFromPed = 0x5C09919CEC2DCB5Dull;
-constexpr std::uint32_t kCashItem = 0x96F2DE61u;
+// Cash is an item in the local player's inventory: the game looks the definition
+// up by item hash, then the entry itself up by the currency's name hash, and the
+// amount is a 64-bit quantity inside it. Payouts change that field, so setting it
+// is the same thing the game does; the balance the game keeps shows it at once.
+// These are addresses in the game image, so they are guarded by its build.
+constexpr std::uintptr_t kGetLocalPlayerInventory = 0x02EDE700;
+constexpr std::uintptr_t kGetInventoryItemDef = 0x03338D40;
+constexpr std::uintptr_t kInventoryForEachItemCollection = 0x02EB7360;
+constexpr std::uintptr_t kInventoryFindFirstItemCallback = 0x02EB7310;
+constexpr std::uint32_t kCashItemHash = 0x96F2DE61u;
+constexpr std::uint32_t kCurrencyCashHash = 0x7C407083u;
+constexpr std::uint32_t kBuildXboxSeries1021 = 1794606036u;
 
-const int kCashAmounts[] = {5000, 10000, 19000, 50000, 500000};
-int g_cashAmount = 2;  // 19000, just under the wallet limit
+struct InventoryItem {
+    std::uint8_t padding[0x18];
+    std::int64_t quantity;
+};
+
+struct alignas(16) FindItemCallback {
+    InventoryItem** result;
+    std::uint32_t key_filter;
+    std::uint32_t name_hash;
+    std::uint8_t padding[0x40];
+    bool (*invoke)(FindItemCallback*, void*, std::uint32_t);
+};
+
+const int kCashAmounts[] = {500, 2000, 5000, 10000, 19000};
+int g_cashAmount = 4;  // 19000
+
+// nullptr on success, else why it did not work.
+const char* setCashRaw(std::int64_t amount) {
+    if (getGameVersion() != kBuildXboxSeries1021) return "this game build is not supported";
+    const auto base = reinterpret_cast<std::uintptr_t>(getGameBase());
+    if (!base) return "the game image is not mapped";
+#if defined(_MSC_VER)
+    __try {
+#endif
+        const auto get_inventory = reinterpret_cast<void* (*)()>(base + kGetLocalPlayerInventory);
+        const auto get_item_definition =
+            reinterpret_cast<const void* (*)(std::uint32_t)>(base + kGetInventoryItemDef);
+        const auto for_each_collection = reinterpret_cast<void (*)(void*, const void*, FindItemCallback*)>(
+            base + kInventoryForEachItemCollection);
+        void* inventory = get_inventory();
+        if (!inventory) return "the local player's inventory is not ready";
+        const void* definition = get_item_definition(kCashItemHash);
+        if (!definition) return "the cash item definition was not found";
+        InventoryItem* cash{};
+        FindItemCallback find{};
+        find.result = &cash;
+        find.name_hash = kCurrencyCashHash;
+        find.invoke = reinterpret_cast<decltype(find.invoke)>(base + kInventoryFindFirstItemCallback);
+        for_each_collection(inventory, definition, &find);
+        if (!cash) return "the cash item was not found in the local inventory";
+        cash->quantity = amount;
+        return cash->quantity == amount ? nullptr : "the readback did not match";
+#if defined(_MSC_VER)
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return "the inventory lookup raised an exception";
+    }
+#endif
+}
 
 void setCash(int amount) {
-    Ped p = me();
-    if (!p.valid()) return notify(tr("Player not ready"));
-    vh::invoke<void>(kSetItemCount, p, kCashItem, amount);
-    const int inventory = vh::invoke<int>(kGetInventoryIdFromPed, p);
-    const int now = vh::invoke<int>(kGetItemCountWithItemId, inventory, kCashItem, FALSE);
-    if (now == amount) notify(tr("Cash set"));
-    else notify(tr("Cash not set: ") + std::to_string(now));
+    if (const char* why = setCashRaw(amount)) notify(std::string(tr("Cash not set: ")) + why);
+    else notify(tr("Cash set"));
 }
 
 // Nitro: the game keeps it as a part in a category of its own, so the part is
