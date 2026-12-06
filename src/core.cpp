@@ -106,7 +106,7 @@ IMAGE_NT_HEADERS64* ntOf(uint8_t* base) {
 // <layer>-image-<hash>[-p<hash>].dll, relocated; the game is by far the largest. VIctory and its forks
 // (foxhound, ...) name them victory-image-*, darner darner-image-*. Layers rename them, so the game is
 // also known by content: its CodeView record names game_scarlett_master.pdb.
-const wchar_t* const kImagePrefixes[] = {L"victory-image-", L"darner-image-"};
+const wchar_t* const kImagePrefixes[] = {L"victory-image-", L"darner-image-", L"larp-image-"};
 wchar_t g_imageName[MAX_PATH] = L"";  // the module the game image was found as, for the log
 
 bool namesGamePdb(uint8_t* base) {
@@ -535,40 +535,43 @@ void sweepShadows() {
 }
 
 size_t loadPlugins() {
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW((g_dir + L"\\*.asi").c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) {
-        vhLog("no .asi plugins in the ViceHook folder");
-        return 0;
-    }
+    // A host that loads every .asi in its mods folder itself (larp does) would load a plugin
+    // twice, once as a mod and once here. Plugins may also sit in a `plugins` subfolder, which
+    // such hosts leave alone: scan both places.
     std::wstring copies;
     if (!g_shadowRoot.empty()) {
         copies = g_shadowRoot + L"\\" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(++g_generation);
         CreateDirectoryW(g_shadowRoot.c_str(), nullptr);
         CreateDirectoryW(copies.c_str(), nullptr);
     }
-    do {
-        std::wstring path = g_dir + L"\\" + fd.cFileName;
-        if (!copies.empty()) {
-            std::wstring copy = copies + L"\\" + fd.cFileName;
-            if (CopyFileW(path.c_str(), copy.c_str(), FALSE)) path = copy;
-        }
-        // The mods folder (AddDllDirectory) stays on the search path for DLLs a plugin depends on.
-        HMODULE m = LoadLibraryExW(path.c_str(), nullptr,
-                                   LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
-        char name[MAX_PATH];
-        WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, MAX_PATH, nullptr, nullptr);
-        if (!m) {
-            vhLog("plugin %s did not load (Windows error %lu)", name, GetLastError());
-            continue;
-        }
-        MODULEINFO mi{};
-        GetModuleInformation(GetCurrentProcess(), m, &mi, sizeof(mi));
-        auto lo = reinterpret_cast<uintptr_t>(mi.lpBaseOfDll);
-        g_plugins.push_back({m, lo, lo + mi.SizeOfImage});
-        vhLog("plugin %s loaded", name);
-    } while (FindNextFileW(h, &fd));
-    FindClose(h);
+    for (const std::wstring& dir : { g_dir, g_dir + L"\\plugins" }) {
+        WIN32_FIND_DATAW fd;
+        HANDLE h = FindFirstFileW((dir + L"\\*.asi").c_str(), &fd);
+        if (h == INVALID_HANDLE_VALUE) continue;
+        do {
+            std::wstring path = dir + L"\\" + fd.cFileName;
+            if (!copies.empty()) {
+                std::wstring copy = copies + L"\\" + fd.cFileName;
+                if (CopyFileW(path.c_str(), copy.c_str(), FALSE)) path = copy;
+            }
+            // The mods folder (AddDllDirectory) stays on the search path for DLLs a plugin depends on.
+            HMODULE m = LoadLibraryExW(path.c_str(), nullptr,
+                                       LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+            char name[MAX_PATH];
+            WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, MAX_PATH, nullptr, nullptr);
+            if (!m) {
+                vhLog("plugin %s did not load (Windows error %lu)", name, GetLastError());
+                continue;
+            }
+            MODULEINFO mi{};
+            GetModuleInformation(GetCurrentProcess(), m, &mi, sizeof(mi));
+            auto lo = reinterpret_cast<uintptr_t>(mi.lpBaseOfDll);
+            g_plugins.push_back({m, lo, lo + mi.SizeOfImage});
+            vhLog("plugin %s loaded", name);
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    if (g_plugins.empty()) vhLog("no .asi plugins in the ViceHook folder or its plugins subfolder");
     return g_plugins.size();
 }
 

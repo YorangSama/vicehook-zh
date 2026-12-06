@@ -1,0 +1,145 @@
+# ViceHook 中文版 0.3.2-zh.6（重建版）
+
+基于 [0x000NULL/vicehook](https://github.com/0x000NULL/vicehook) **v0.3.2**（MIT，Copyright (c) 2026 Ethan Aldrich），
+再加上本 fork（vicehook-zh）之前的功能和中文层。
+
+上一版是 0.3.0-zh.5；这一版换了新的上游底座，功能一项没少。
+
+---
+
+## 一、这一版换了什么底座（上游 0.3.1 / 0.3.2）
+
+**1. 找游戏不再靠模块名前缀，改看 PDB 名**
+上游现在读映像自己的调试记录（`game_scarlett_master.pdb`），所以**任何改了映像名的翻译层都能用**：
+
+| 层 | 映像名 | 现在 |
+|---|---|---|
+| VIctory / VIctory-NVIDIA | `victory-image-*.dll` | ✅ |
+| Darner | `darner-image-*.dll` | ✅ |
+| **Larp** | **`larp-image-*.dll`** | ✅ **不需要再单独打补丁** |
+| foxhound 等其它 VIctory 分支 | 任意 | ✅ |
+
+日志里会写清是在哪个模块名下找到的：`game image at ... (larp-image-..., build 1794606036)`。
+旧的三个前缀判断仍然保留作为兜底（本 fork 还额外认了 `larp-image-`）。
+
+**2. 游戏 TLS 槽位改成自动探测**
+以前假设槽位是 16（`gs:[0x58]+0x80`），只在 VIctory 上成立；darner 是别的槽位。
+现在按内容搜索（0–127 逐个试），找到后缓存，失效再找；日志会打印 `the game's TLS slot is N`。
+**这一条直接修好了传送、生成车辆、武器、现金这些依赖脚本线程的功能在不同层上的兼容。**
+
+**3. 生成流程（src/spawn.cpp）跟着重写**，公开接口 `spawnObject` / `spawnVehicle` / `spawnPed` 不变。
+
+---
+
+## 二、本 fork 保留的功能
+
+| 类别 | 内容 |
+|---|---|
+| **中文界面** | 英文保留原文，中文查表；按系统语言自动选，**杂项 → Language** 可随时切换，不用重启 |
+| **传送** | 先设焦点让目标区优先流送；等碰撞就绪后一次落地；落地后读回坐标验证（偏差 >5 m 会提示）；超时 12 s；**8 个存档坐标** |
+| **生成车辆** | 329 辆车 / 25 个分类，两级选择；前方 5/10/20/50 米；可用「当前车」当车型 |
+| **武器目录** | 106 把 / 14 个分类，走 inventory 提交（和捡枪同路径） |
+| **属性等级** | 生命 / 耐力 / 近战 / 专注，0–100 五档，露西亚 / 杰森分别设置 |
+| **犯罪档案** | 高 / 中 / 低 / 清白 四档 |
+| **现金** | 只改现金那一条，不动银行 |
+| **其它** | 无限氮气、补充燃料、通缉等级上限、补充护甲、延长水下呼吸 |
+| **记住开关** | 开关和语言存 `<家目录>\vicemenu.state`，Insert 重载后自动恢复 |
+
+---
+
+## 三、安装
+
+把 `ViceHook.dll` 和 `ViceMenu.asi` 放进**你所用层**的 `mods` 目录：
+
+| 层 | 目录 |
+|---|---|
+| VIctory / VIctory-NVIDIA | `%LOCALAPPDATA%\victory\mods\` |
+| Darner | `%DARNER_HOME%\mods\`，未设则在 `%LOCALAPPDATA%\darner\mods\` |
+| **Larp** | `<Larp 目录>\mods\`（如 `F:\Larp\mods\`） |
+
+### Larp 特别注意
+
+Larp 自己的 mods 加载器会加载 `mods\` 下**每一个 .dll 和 .asi**，
+而 ViceHook 也会加载自己同目录的 `.asi` → `ViceMenu.asi` 会被加载两次。
+这一版 ViceHook 已经支持**再扫一个 `plugins` 子目录**，所以 Larp 上请这样放：
+
+```
+<Larp>\mods\ViceHook.dll
+<Larp>\mods\plugins\ViceMenu.asi
+```
+
+（Larp 的扫描不递归，所以不会碰到 plugins 里的文件。）
+VIctory / Darner 没这个问题，两个文件放同目录即可。
+
+---
+
+## 四、按键
+
+| 键 | 作用 |
+|---|---|
+| **F4** | 打开 / 关闭菜单（手柄：RB + 十字键右） |
+| 小键盘 8/2 或 ↑/↓ | 上下移动 |
+| 小键盘 4/6 或 ←/→ | 改变数值 |
+| 小键盘 5 或 Enter | 选择 |
+| 小键盘 0 或 Backspace | 返回 |
+| **`**（数字 1 左边） | 原生控制台 |
+| **Insert** | 重载插件（改 .asi 后热重载） |
+
+NumLock 要开着：关掉时小键盘发的是方向键，会被当成十字键。
+
+---
+
+## 五、日志与排错
+
+`<mods 目录>\ViceHook.log`，正常启动应看到：
+
+```
+ViceHook 0.3.2
+game image at 0000019440000000 (darner-image-...dll), build 1794606036 (Xbox Series 1.0.2.1)
+natives bound: 6820
+plugin ViceMenu.asi loaded
+overlay: on window ...
+```
+
+- **没有 `game image at`**：层没被认出来，把这行前后的日志发出来
+- **有 `the game's TLS slot is N`**：正常，说明用了新的探测逻辑
+- **`plugin ... did not load (Windows error N)`**：`.asi` 路径不对或缺 VC 运行库
+
+---
+
+## 六、已知限制
+
+| 项 | 说明 |
+|---|---|
+| 船 / 飞机 / 列车 | 可能生成失败（要水面 / 空间 / 专用流程） |
+| 「装备」武器分类 | 游戏数据里此分类为空 |
+| 现金上限 | 受游戏自身限制，只改现金行不动银行 |
+| 8 个存档坐标 | 存在内存里，重载插件后会丢（开关和语言不丢） |
+| 依赖游戏版本 | 生成 / 武器 / 现金依赖映像内地址，已用 PE 时间戳 1794606036 守卫，版本不同会提示而不是崩 |
+| Darner 的 DualSense 原生模式 | 手柄直读，不经过 XInput，ViceMenu 的手柄键和输入拦截看不到它；键盘正常 |
+
+---
+
+## 七、许可
+
+本包**不含任何 Rockstar Games / Take-Two 的游戏文件或素材**。
+
+| 文件 | 许可 |
+|---|---|
+| `ViceHook.dll`、`ViceMenu.asi` | MIT，Copyright (c) 2026 Ethan Aldrich；本 fork 的修改同样 MIT |
+| NativeDB（`natives.h` 等数据） | CC BY 4.0，见 `LICENSE-nativedb` |
+| MinHook（静态链接进 DLL） | BSD 2-Clause，见 `LICENSE-MinHook.txt` |
+| 第三方说明 | `NOTICE.md` |
+
+## 八、源码与构建
+
+本 fork 源码：`F:\gtathat\vicehook`（分支 main）；新底座重建版：`F:\gtathat\vicehook-032`（在工作树里）。
+
+```powershell
+cmake -S <源码目录> -B <源码目录>\build -G "Visual Studio 17 2022" -A x64
+cmake --build <源码目录>\build --config Release --target ViceHook ViceMenu
+```
+
+需要 Visual Studio 2022 C++ 工具集 + CMake 3.24+。
+中文层由 `make_i18n.py`（配合 `zh_menu.py` 词表）从 `menu/menu.cpp.orig-en` 生成 `menu/menu.cpp`；
+新增界面文字请同时补词表。

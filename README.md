@@ -1,5 +1,23 @@
 # ViceHook: GTA VI script hook, .asi loader and trainer
 
+> ## 这是中文分支（vicehook-zh）
+>
+> 基于 [0x000NULL/vicehook](https://github.com/0x000NULL/vicehook) **v0.3.2**（MIT，Copyright (c) 2026 Ethan Aldrich）。
+>
+> **本版（0.3.2-zh.6）相对上游的改动**
+>
+> 1. **中文界面** —— 英文保留为原文，中文查表；启动按系统语言自动选，**杂项 → Language** 随时切换，不用重启。
+> 2. **插件子目录** —— 有的翻译层（Larp）会自己加载 `mods\` 下每一个 `.asi`，和 ViceHook 的插件加载撞车；现在也扫描 `mods\plugins\`，把 `ViceMenu.asi` 放那里即可。
+> 3. **找游戏多认一个前缀** —— 上游已按 PDB 名（`game_scarlett_master.pdb`）识别任意层的映像；这里额外把 `larp-image-` 也列进兜底前缀。
+> 4. **记住开关** —— 开关和语言存 `vicemenu.state`，家目录依次认 `DARNER_HOME` → `LARP_HOME` → `%LOCALAPPDATA%\larp` → `\darner`；**Insert** 重载后自动恢复。
+> 5. **传送更可靠** —— 传前设焦点让目标区优先流送；等碰撞就绪后一次落地；落地读回坐标验证（偏差 >5 m 提示）；超时 12 s；**8 个存档坐标**。
+> 6. **新增面板** —— 生成车辆（329 辆 / 25 分类）、武器目录（106 把 / 14 分类）、属性等级（生命/耐力/近战/专注，双主角）、犯罪档案（高/中/低/清白）。
+> 7. **其它新增** —— 无限氮气、补充燃料、通缉等级上限、补充护甲、延长水下呼吸、设置现金（只动现金不动银行）。
+>
+> **下载与安装**：见 [Releases](https://github.com/YorangSama/vicehook-zh/releases)。
+> `ViceHook.dll` 放 `<层的 mods>\`，`ViceMenu.asi` 放同目录（Larp 放 `mods\plugins\`）。
+> 装好后 `ViceHook.log` 应出现 `game image at ...` 一行。详细说明见 [`说明.txt`](说明.txt)。
+
 ![ViceHook: script hook and .asi loader for GTA VI story mode under VIctory, with a full cheat menu](assets/social-preview.png)
 
 [![Release](https://img.shields.io/github/v/release/0x000NULL/vicehook?color=ff3e9a)](https://github.com/0x000NULL/vicehook/releases/latest)
@@ -45,6 +63,11 @@ names the module, and `ViceHook.log` says which module it found.
 | VIctory, VIctory-NVIDIA | `%LOCALAPPDATA%\victory\mods` | yes |
 | foxhound and other VIctory forks | `%LOCALAPPDATA%\victory\mods` | no |
 | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` | no |
+| **Larp** | `<larp>\mods` for `ViceHook.dll`, `<larp>\mods\plugins` for `ViceMenu.asi` | no |
+
+Larp loads every `.dll` and `.asi` in its `mods` folder itself, so a plugin left beside
+`ViceHook.dll` would load twice; this fork also scans a `plugins` subfolder (a folder Larp's scan
+does not enter) and the two files can be separated there.
 
 Under darner, the **Gamepad** input mode's Sony fallback and **DualSense (Native)** read the controller
 directly, not through XInput: ViceMenu's pad buttons and its input blocking don't see that controller
